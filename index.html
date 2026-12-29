@@ -48,7 +48,9 @@
 
     .toolbar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
+      gap: 8px;
       margin-bottom: 14px;
     }
 
@@ -57,7 +59,7 @@
       color: var(--accent);
       border: 1px solid var(--accent);
       border-radius: 8px;
-      padding: 8px 16px;
+      padding: 8px 14px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -70,11 +72,23 @@
       outline: none;
     }
 
+    .btn.is-active {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .btn[hidden] {
+      display: none;
+    }
+
     .tilt-stage {
-      perspective: 1200px;
+      perspective: 1100px;
+      touch-action: none;
     }
 
     .card {
+      position: relative;
+      overflow: hidden;
       display: flex;
       flex-wrap: wrap;
       gap: 24px;
@@ -83,9 +97,33 @@
       border-radius: 16px;
       padding: 28px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      transform-style: preserve-3d;
       transform: rotateX(0deg) rotateY(0deg);
-      transition: transform 0.14s ease-out;
+      transition: transform 0.08s ease-out;
       will-change: transform;
+      --gx: 50%;
+      --gy: 50%;
+      --glare: 0;
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at var(--gx) var(--gy),
+        rgba(210, 168, 255, calc(0.24 * var(--glare))),
+        rgba(163, 113, 247, calc(0.08 * var(--glare))) 32%,
+        transparent 65%
+      );
+      transition: opacity 0.15s ease;
+      z-index: 2;
+    }
+
+    .card > * {
+      position: relative;
+      z-index: 1;
     }
 
     .side {
@@ -97,11 +135,12 @@
       justify-content: center;
       padding-right: 20px;
       border-right: 1px solid var(--border);
+      transform: translateZ(18px);
     }
 
     .avatar {
-      width: 150px;
-      height: 150px;
+      width: 144px;
+      height: 144px;
       border-radius: 50%;
       border: 3px solid var(--accent);
       overflow: hidden;
@@ -110,37 +149,30 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 10px 26px rgba(163, 113, 247, 0.25);
     }
 
     .avatar img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: center 50%;
+      object-position: center 20%;
       display: block;
     }
 
-    .avatar img.is-hidden {
-      display: none;
-    }
+    .avatar img.is-hidden { display: none; }
 
     .avatar-fallback {
       display: none;
-      font-size: 36px;
+      font-size: 38px;
       font-weight: 700;
       color: var(--accent);
       letter-spacing: 0.04em;
     }
 
-    .avatar.is-fallback .avatar-fallback {
-      display: flex;
-    }
+    .avatar.is-fallback .avatar-fallback { display: flex; }
 
-    .name {
-      font-size: 22px;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
+    .name { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
 
     .handle {
       color: var(--accent);
@@ -183,6 +215,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      transform: translateZ(12px);
     }
 
     .tabs {
@@ -230,10 +263,7 @@
       margin-bottom: 10px;
     }
 
-    .box p {
-      font-size: 14px;
-      line-height: 1.55;
-    }
+    .box p { font-size: 14px; line-height: 1.55; }
 
     .cols {
       display: flex;
@@ -246,12 +276,7 @@
       margin-bottom: 0;
     }
 
-    .tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
     .tag {
       font-size: 12px;
       padding: 5px 10px;
@@ -315,6 +340,7 @@
     .foot {
       display: flex;
       flex-wrap: wrap;
+      justify-content: space-between;
       gap: 12px;
       font-size: 12px;
       color: var(--muted);
@@ -349,14 +375,16 @@
 <body>
   <div class="wrap">
     <div class="toolbar">
+      <button class="btn" type="button" id="motionBtn" hidden>Enable Motion Tilt</button>
+      <button class="btn" type="button" id="resetTiltBtn">Reset Tilt</button>
       <button class="btn" type="button" id="saveVcfBtn">Save Contact (.vcf)</button>
     </div>
 
-    <div class="tilt-stage">
+    <div class="tilt-stage" id="tiltStage">
       <main class="card" id="card">
         <section class="side">
           <div class="avatar" id="avatarWrap">
-            <img id="avatarImg" src="./port.jpg" alt="Ranweld G. Dillera" />
+            <img id="avatarImg" src="./port.png" alt="Ranweld G. Dillera" />
             <span class="avatar-fallback" aria-hidden="true">RD</span>
           </div>
           <h1 class="name" id="pName">Ranweld G. Dillera</h1>
@@ -429,6 +457,7 @@
 
           <div class="foot">
             <span>Cloud Logic Limited</span>
+            <span id="motionReadout">Tilt: Ready (move, drag, or tilt phone)</span>
           </div>
         </section>
       </main>
@@ -521,50 +550,4 @@
       }
 
       document.getElementById("saveVcfBtn")?.addEventListener("click", function () {
-        const name = document.getElementById("pName")?.textContent.trim() || "";
-        const role = document.getElementById("pRole")?.textContent.trim() || "";
-        const email = document.getElementById("pMail")?.textContent.trim() || "";
-        const phone = document.getElementById("pSms")?.textContent.trim() || "";
-        const location = document.getElementById("pLoc")?.textContent.trim() || "";
-        const about = document.getElementById("pAbout")?.textContent.trim() || "";
-
-        const vcf = [
-          "BEGIN:VCARD",
-          "VERSION:3.0",
-          "FN:" + escapeVCard(name),
-          "TITLE:" + escapeVCard(role),
-          phone ? "TEL;TYPE=CELL:" + escapeVCard(phone) : "",
-          email ? "EMAIL;TYPE=INTERNET:" + escapeVCard(email) : "",
-          location ? "ADR;TYPE=WORK:;;" + escapeVCard(location) + ";;;;" : "",
-          about ? "NOTE:" + escapeVCard(about) : "",
-          "END:VCARD"
-        ].filter(Boolean).join("\r\n") + "\r\n";
-
-        const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = (name || "contact").replace(/[\\/:*?"<>|]/g, "_") + ".vcf";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        showToast("Contact file ready to save");
-      });
-
-      const card = document.getElementById("card");
-      if (card) {
-        card.addEventListener("mousemove", function (e) {
-          const r = card.getBoundingClientRect();
-          const rx = ((e.clientY - r.top) / r.height - 0.5) * -10;
-          const ry = ((e.clientX - r.left) / r.width - 0.5) * 10;
-          card.style.transform = "rotateX(" + rx.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg)";
-        });
-        card.addEventListener("mouseleave", function () {
-          card.style.transform = "rotateX(0deg) rotateY(0deg)";
-        });
-      }
-    })();
-  </script>
-</body>
-</html>
+        const name = document.getElementById("pName")?.textContent.trim
